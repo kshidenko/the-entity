@@ -1,0 +1,663 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>THE ENTITY — SECTOR 0</title>
+<link href="https://fonts.googleapis.com/css2?family=VT323&family=Press+Start+2P&display=swap" rel="stylesheet">
+<style>
+*{margin:0;padding:0;box-sizing:border-box;}
+body{background:#000;color:#ff8c00;font-family:'VT323',monospace;overflow:hidden;user-select:none;}
+canvas{display:none;}
+
+/* TITLE SCREEN */
+#title{position:fixed;inset:0;background:#000;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;z-index:100;}
+#title h1{font-family:'Press Start 2P',monospace;font-size:2.5em;color:#ff8c00;text-shadow:0 0 20px #ff4400;margin-bottom:10px;animation:pulse 2s infinite;}
+#title .sub{font-size:1.5em;color:#664400;letter-spacing:4px;margin-bottom:40px;}
+#title .lore{max-width:500px;color:#443300;font-size:0.95em;line-height:1.7;margin-bottom:40px;}
+#title .start-btn{font-family:'VT323',monospace;font-size:1.8em;background:#ff4400;color:#000;border:none;padding:12px 40px;cursor:pointer;letter-spacing:3px;}
+#title .start-btn:hover{background:#ff6600;}
+@keyframes pulse{0%,100%{text-shadow:0 0 20px #ff4400}50%{text-shadow:0 0 40px #ff8800,0 0 80px #ff4400}}
+
+/* GAME UI */
+#game{position:fixed;inset:0;background:#0a0500;display:none;flex-direction:column;}
+#top-bar{background:#0f0700;border-bottom:1px solid #443300;padding:8px 15px;display:flex;justify-content:space-between;align-items:center;flex-shrink:0;}
+#top-bar .title{font-family:'Press Start 2P',monospace;font-size:0.7em;color:#ff4400;}
+#top-bar .time{font-size:1.8em;color:#ff8c00;}
+#top-bar .power-wrap{display:flex;align-items:center;gap:8px;font-size:0.9em;}
+#power-bar-wrap{width:120px;height:12px;background:#1a0800;border:1px solid #443300;}
+#power-bar{height:100%;background:#ff8c00;transition:width 0.5s;}
+#top-bar .night{font-size:0.85em;color:#443300;}
+
+#main-area{display:flex;flex:1;overflow:hidden;}
+
+/* CAMERA VIEW */
+#cam-view{flex:1;position:relative;background:#050300;}
+#cam-canvas{width:100%;height:100%;}
+#cam-label{position:absolute;top:10px;left:10px;font-size:1.4em;color:#ff8c00;text-shadow:0 0 5px #ff4400;}
+#cam-rec{position:absolute;top:10px;right:10px;color:#ff0000;font-size:1em;animation:blink 1s infinite;}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:0}}
+#cam-static{position:absolute;inset:0;pointer-events:none;opacity:0.03;background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");}
+#alert-banner{position:absolute;bottom:10px;left:50%;transform:translateX(-50%);background:rgba(255,0,0,0.8);color:#fff;padding:5px 20px;font-size:1.1em;display:none;letter-spacing:2px;}
+
+/* SIDE PANEL */
+#side{width:220px;background:#0d0600;border-left:1px solid #443300;display:flex;flex-direction:column;padding:10px;gap:10px;flex-shrink:0;}
+.panel-title{font-size:0.85em;color:#664400;letter-spacing:3px;border-bottom:1px solid #221100;padding-bottom:4px;margin-bottom:4px;}
+
+/* CAMERA GRID */
+#cam-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px;}
+.cam-thumb{border:1px solid #443300;aspect-ratio:4/3;cursor:pointer;position:relative;overflow:hidden;background:#060300;}
+.cam-thumb:hover{border-color:#ff8c00;}
+.cam-thumb.active{border-color:#ff4400;box-shadow:0 0 8px #ff4400;}
+.cam-thumb canvas{width:100%;height:100%;}
+.cam-thumb .tlabel{position:absolute;bottom:2px;left:3px;font-size:0.65em;color:#ff8c00;}
+
+/* DOORS */
+.door-btn{width:100%;background:#1a0800;border:1px solid #443300;color:#ff8c00;font-family:'VT323',monospace;font-size:1.1em;padding:7px;cursor:pointer;letter-spacing:2px;}
+.door-btn.closed{background:#ff4400;color:#000;border-color:#ff4400;}
+.door-btn:hover{border-color:#ff8c00;}
+
+/* ENTITY STATUS */
+#entity-status{font-size:0.82em;}
+.status-row{display:flex;justify-content:space-between;margin-bottom:5px;border-bottom:1px solid #110800;padding-bottom:3px;}
+.status-row .name{color:#664400;}
+.status-row .loc{color:#ff8c00;}
+.status-row .loc.danger{color:#ff0000;animation:blink 0.5s infinite;}
+
+/* LOG */
+#log{font-size:0.75em;color:#443300;height:80px;overflow-y:auto;line-height:1.5;}
+#log div{margin-bottom:2px;}
+
+/* JUMPSCARE */
+#jumpscare{position:fixed;inset:0;background:#000;z-index:500;display:none;align-items:center;justify-content:center;flex-direction:column;}
+#js-face{font-size:15em;animation:jscare 0.1s infinite;}
+@keyframes jscare{0%{transform:scale(1) rotate(0deg);filter:hue-rotate(0deg)}25%{transform:scale(1.1) rotate(-3deg);filter:hue-rotate(90deg)}50%{transform:scale(0.95) rotate(2deg);filter:hue-rotate(180deg)}75%{transform:scale(1.05) rotate(-1deg);filter:hue-rotate(270deg)}}
+#js-text{font-family:'Press Start 2P',monospace;font-size:1.5em;color:#ff0000;margin-top:20px;text-shadow:0 0 20px #ff0000;}
+
+/* GAME OVER */
+#gameover{position:fixed;inset:0;background:#000;z-index:400;display:none;flex-direction:column;align-items:center;justify-content:center;text-align:center;}
+#gameover h2{font-family:'Press Start 2P',monospace;font-size:2em;color:#ff0000;margin-bottom:20px;}
+#gameover p{font-size:1.3em;color:#664400;margin-bottom:30px;}
+#gameover button{font-family:'VT323',monospace;font-size:1.6em;background:#ff4400;color:#000;border:none;padding:10px 30px;cursor:pointer;}
+
+/* WIN */
+#winscreen{position:fixed;inset:0;background:#000;z-index:400;display:none;flex-direction:column;align-items:center;justify-content:center;text-align:center;}
+#winscreen h2{font-family:'Press Start 2P',monospace;font-size:1.8em;color:#00ff41;margin-bottom:20px;}
+#winscreen p{font-size:1.3em;color:#005c18;margin-bottom:30px;}
+#winscreen button{font-family:'VT323',monospace;font-size:1.6em;background:#00ff41;color:#000;border:none;padding:10px 30px;cursor:pointer;}
+</style>
+</head>
+<body>
+
+<!-- TITLE -->
+<div id="title">
+  <h1>THE ENTITY</h1>
+  <div class="sub">SECTOR 0 — NIGHT WATCH</div>
+  <div class="lore">
+    Subject 01 has been contained in Sector 0 for 14 years.<br>
+    Tonight, it wants out.<br><br>
+    The mutants don't follow orders anymore.<br>
+    Your job: keep the cameras running. Keep the doors sealed.<br>
+    Don't let anything reach the surface.<br><br>
+    <span style="color:#ff4400;">Survive until 6:00 AM.</span>
+  </div>
+  <button class="start-btn" onclick="startGame()">[ BEGIN NIGHT WATCH ]</button>
+</div>
+
+<!-- GAME -->
+<div id="game">
+  <div id="top-bar">
+    <div class="title">THE ENTITY</div>
+    <div class="time" id="time-display">12:00 AM</div>
+    <div class="power-wrap">
+      ⚡ POWER: <span id="power-pct">100%</span>
+      <div id="power-bar-wrap"><div id="power-bar" style="width:100%"></div></div>
+    </div>
+    <div class="night">NIGHT 1 — SECTOR 0</div>
+  </div>
+  <div id="main-area">
+    <div id="cam-view">
+      <canvas id="cam-canvas"></canvas>
+      <div id="cam-label">CAM 1 — MAIN CORRIDOR</div>
+      <div id="cam-rec">● REC</div>
+      <div id="cam-static"></div>
+      <div id="alert-banner">⚠ MOVEMENT DETECTED</div>
+    </div>
+    <div id="side">
+      <div class="panel-title">CAMERAS</div>
+      <div id="cam-grid"></div>
+      <div class="panel-title">BLAST DOORS</div>
+      <button class="door-btn" id="door-left" onclick="toggleDoor('left')">[ LEFT DOOR: OPEN ]</button>
+      <button class="door-btn" id="door-right" onclick="toggleDoor('right')">[ RIGHT DOOR: OPEN ]</button>
+      <div class="panel-title">ENTITY STATUS</div>
+      <div id="entity-status"></div>
+      <div class="panel-title">ACTIVITY LOG</div>
+      <div id="log"></div>
+    </div>
+  </div>
+</div>
+
+<!-- JUMPSCARE -->
+<div id="jumpscare">
+  <div id="js-face">👁️</div>
+  <div id="js-text">IT FOUND YOU</div>
+</div>
+
+<!-- GAME OVER -->
+<div id="gameover">
+  <h2>BREACH DETECTED</h2>
+  <p id="gameover-reason">Subject 01 has escaped Sector 0.</p>
+  <button onclick="location.reload()">[ TRY AGAIN ]</button>
+</div>
+
+<!-- WIN -->
+<div id="winscreen">
+  <h2>NIGHT SURVIVED</h2>
+  <p>6:00 AM. The day shift has arrived.<br>Sector 0 remains sealed... for now.</p>
+  <button onclick="location.reload()">[ PLAY AGAIN ]</button>
+</div>
+
+<script>
+// ─── GAME STATE ───────────────────────────────────────────────────────────
+const CAMS = [
+  {id:1, name:'MAIN CORRIDOR',   color:'#1a0a00'},
+  {id:2, name:'JUNCTION A',      color:'#0a1200'},
+  {id:3, name:'JUNCTION B',      color:'#100a00'},
+  {id:4, name:'CELL BLOCK',      color:'#0a0010'},
+  {id:5, name:'LOWER DEPTHS',    color:'#0f0000'},
+  {id:6, name:'SECTOR 0 CORE',   color:'#050005'},
+];
+
+// Subject 01 path toward exit: 6→5→4→2→1→ESCAPE (left door blocks 3→1, right door blocks 2→1)
+// Mutants roam freely
+const S01_PATH = [6,5,4,2,1,'escape'];
+const MUTANT_NAMES = ['MUTANT A','MUTANT B','MUTANT C'];
+
+let state = {
+  power: 100,
+  currentCam: 0,
+  doors: {left:false, right:false},
+  time: 0, // minutes from midnight (0=12AM, 360=6AM)
+  gameOver: false,
+  won: false,
+  subject01: {camIdx:0, pos:5, moveTimer:0, moveCooldown:25, stunTimer:0},
+  mutants: [
+    {name:'MUTANT A', cam:3, moveTimer:0, moveCooldown:18, atDoor:null},
+    {name:'MUTANT B', cam:5, moveTimer:0, moveCooldown:22, atDoor:null},
+    {name:'MUTANT C', cam:6, moveTimer:0, moveCooldown:30, atDoor:null},
+  ],
+  alertTimer: 0,
+  tick: 0,
+};
+
+let canvas, ctx;
+let thumbCanvases = [];
+let animFrame;
+
+// ─── INIT ─────────────────────────────────────────────────────────────────
+function startGame(){
+  document.getElementById('title').style.display='none';
+  document.getElementById('game').style.display='flex';
+  canvas = document.getElementById('cam-canvas');
+  ctx = canvas.getContext('2d');
+  resizeCanvas();
+  buildCamGrid();
+  buildAudio();
+  gameLoop();
+}
+
+function resizeCanvas(){
+  const view = document.getElementById('cam-view');
+  // Low-res render then CSS-scaled for pixelated look
+  canvas.width = Math.floor(view.clientWidth/3);
+  canvas.height = Math.floor(view.clientHeight/3);
+  canvas.style.width = view.clientWidth+'px';
+  canvas.style.height = view.clientHeight+'px';
+  canvas.style.imageRendering = 'pixelated';
+  ctx = canvas.getContext('2d');
+  ctx.imageSmoothingEnabled = false;
+}
+
+function buildCamGrid(){
+  const grid = document.getElementById('cam-grid');
+  grid.innerHTML='';
+  CAMS.forEach((c,i)=>{
+    const div=document.createElement('div');
+    div.className='cam-thumb'+(i===0?' active':'');
+    div.id='thumb-'+i;
+    div.onclick=()=>switchCam(i);
+    const tc=document.createElement('canvas');
+    tc.width=40;tc.height=30;
+    tc.style.imageRendering='pixelated';
+    div.appendChild(tc);
+    thumbCanvases.push(tc);
+    const lbl=document.createElement('div');
+    lbl.className='tlabel';
+    lbl.textContent='CAM '+(i+1);
+    div.appendChild(lbl);
+    grid.appendChild(div);
+  });
+}
+
+// ─── AUDIO ────────────────────────────────────────────────────────────────
+let audioCtx;
+function buildAudio(){
+  try{audioCtx=new AudioContext();}catch(e){}
+}
+function playNoise(freq,dur,type='sine',vol=0.1){
+  if(!audioCtx)return;
+  const o=audioCtx.createOscillator();
+  const g=audioCtx.createGain();
+  o.connect(g);g.connect(audioCtx.destination);
+  o.type=type;o.frequency.value=freq;
+  g.gain.setValueAtTime(vol,audioCtx.currentTime);
+  g.gain.exponentialRampToValueAtTime(0.001,audioCtx.currentTime+dur);
+  o.start();o.stop(audioCtx.currentTime+dur);
+}
+function playAlert(){playNoise(880,0.3,'square',0.15);setTimeout(()=>playNoise(660,0.3,'square',0.15),350);}
+function playDoor(){playNoise(200,0.5,'sawtooth',0.2);}
+function playJumpscare(){
+  if(!audioCtx)return;
+  for(let i=0;i<5;i++) setTimeout(()=>playNoise(200+Math.random()*800,0.4,'sawtooth',0.3),i*80);
+}
+
+// ─── GAME LOOP ─────────────────────────────────────────────────────────────
+function gameLoop(){
+  if(state.gameOver||state.won)return;
+  state.tick++;
+
+  // TIME: 360 ticks = 6 hours (12AM to 6AM), 1 tick ≈ 100ms
+  // So 1 game minute = 1 real second
+  if(state.tick % 10 === 0){
+    state.time++;
+    updateTime();
+    if(state.time>=360){triggerWin();return;}
+  }
+
+  // POWER drain
+  if(state.tick % 5 === 0){
+    let drain=0.08;
+    if(state.doors.left) drain+=0.06;
+    if(state.doors.right) drain+=0.06;
+    state.power = Math.max(0, state.power-drain);
+    updatePower();
+    if(state.power<=0){powerFailure();}
+  }
+
+  // SUBJECT 01 movement
+  const s=state.subject01;
+  s.moveTimer++;
+  if(s.stunTimer>0) s.stunTimer--;
+  if(s.moveTimer >= s.moveCooldown && s.stunTimer<=0){
+    s.moveTimer=0;
+    moveSubject01();
+  }
+
+  // MUTANT movement
+  state.mutants.forEach(m=>{
+    m.moveTimer++;
+    if(m.moveTimer >= m.moveCooldown){
+      m.moveTimer=0;
+      moveMutant(m);
+    }
+  });
+
+  // ALERT
+  if(state.alertTimer>0){
+    state.alertTimer--;
+    document.getElementById('alert-banner').style.display = state.alertTimer>0?'block':'none';
+  }
+
+  // RENDER
+  drawCam(state.currentCam, canvas, ctx, true);
+  CAMS.forEach((c,i)=>{
+    const tc=thumbCanvases[i];
+    if(tc){drawCam(i,tc,tc.getContext('2d'),false);}
+  });
+
+  updateEntityStatus();
+  animFrame=setTimeout(gameLoop,100);
+}
+
+// ─── SUBJECT 01 MOVEMENT ──────────────────────────────────────────────────
+function moveSubject01(){
+  const s=state.subject01;
+  const nextIdx = s.pos+1;
+  const nextVal = S01_PATH[nextIdx];
+  if(nextVal===undefined)return;
+  if(nextVal==='escape'){
+    // Check doors
+    const prevCam=S01_PATH[s.pos];
+    if(prevCam===1 && (state.doors.left||state.doors.right)){
+      // Blocked by door — stun it
+      s.stunTimer=15;
+      addLog('⛔ Subject 01 blocked by blast door.');
+      playAlert();
+      triggerAlert('⚠ S01 AT DOOR — HOLD!');
+    } else {
+      triggerGameOver('subject01');
+    }
+    return;
+  }
+  // Check if door blocks path from cam 2 to 1
+  if(S01_PATH[s.pos]===2 && nextVal===1 && state.doors.right){
+    s.stunTimer=20;
+    addLog('⛔ Subject 01 blocked at Right Door.');
+    playAlert();
+    triggerAlert('⚠ S01 BLOCKED — RIGHT DOOR');
+    return;
+  }
+  if(S01_PATH[s.pos]===3 && nextVal===1 && state.doors.left){
+    s.stunTimer=20;
+    addLog('⛔ Subject 01 blocked at Left Door.');
+    return;
+  }
+  s.pos=nextIdx;
+  const camNum=S01_PATH[s.pos];
+  addLog('👁 Subject 01 moved to CAM '+camNum);
+  if(state.currentCam===camNum-1) triggerAlert('⚠ SUBJECT 01 ON CAM '+(state.currentCam+1));
+  // Speed up as it gets closer
+  s.moveCooldown=Math.max(10,25-(s.pos*2));
+}
+
+// ─── MUTANT MOVEMENT ──────────────────────────────────────────────────────
+function moveMutant(m){
+  const oldCam=m.cam;
+  // Random move to adjacent cam (1-6)
+  const adj=Math.floor(Math.random()*6)+1;
+  m.cam=adj;
+  // Check if mutant reaches cam 1 (entrance to office)
+  if(m.cam===1){
+    // Check if door blocks it
+    const blocked=(state.doors.left||state.doors.right);
+    if(blocked){
+      m.cam=2; // bounces back
+      addLog('⛔ '+m.name+' blocked by door.');
+    } else {
+      // 30% chance it actually attacks
+      if(Math.random()<0.3){
+        triggerGameOver('mutant',m.name);
+        return;
+      }
+      m.cam=2;
+    }
+  }
+  if(m.cam!==oldCam && Math.random()<0.3){
+    addLog('⚠ '+m.name+' at CAM '+m.cam);
+  }
+}
+
+// ─── DRAWING ──────────────────────────────────────────────────────────────
+function drawCam(camIdx, cv, c, large){
+  const cam=CAMS[camIdx];
+  const w=cv.width,h=cv.height;
+  c.fillStyle=cam.color;
+  c.fillRect(0,0,w,h);
+
+  // Scanlines
+  c.fillStyle='rgba(0,0,0,0.15)';
+  for(let y=0;y<h;y+=4) c.fillRect(0,y,w,1);
+
+  // Draw environment details
+  drawEnv(c,w,h,camIdx,large);
+
+  // Draw entities on this cam
+  const camNum=camIdx+1;
+  const s=state.subject01;
+  const s01cam=S01_PATH[s.pos];
+  if(s01cam===camNum){
+    drawEntity01(c,w,h,large);
+  }
+  state.mutants.forEach(m=>{
+    if(m.cam===camNum) drawMutant(c,w,h,large,m);
+  });
+
+  // Noise overlay
+  if(large){
+    c.fillStyle='rgba(255,140,0,0.01)';
+    for(let i=0;i<50;i++){
+      c.fillRect(Math.random()*w,Math.random()*h,Math.random()*3,1);
+    }
+  }
+
+  // Power flicker
+  if(state.power<20){
+    if(Math.random()<0.1){
+      c.fillStyle='rgba(0,0,0,0.8)';
+      c.fillRect(0,0,w,h);
+    }
+  }
+}
+
+function drawEnv(c,w,h,camIdx,large){
+  const colors=['#1a0800','#0a1500','#120a00','#0a0015','#150000','#080008'];
+  const col=colors[camIdx]||'#1a0800';
+  // Floor line
+  c.strokeStyle='rgba(255,140,0,0.15)';
+  c.lineWidth=large?2:1;
+  c.beginPath();c.moveTo(0,h*0.7);c.lineTo(w,h*0.7);c.stroke();
+  // Walls
+  c.strokeStyle='rgba(255,140,0,0.08)';
+  c.beginPath();c.moveTo(w*0.2,0);c.lineTo(w*0.2,h*0.7);c.stroke();
+  c.beginPath();c.moveTo(w*0.8,0);c.lineTo(w*0.8,h*0.7);c.stroke();
+  // Cam-specific details
+  if(camIdx===5){
+    // Core: pulsing circle
+    const r=(Math.sin(Date.now()/500)+1)*0.5;
+    c.strokeStyle=`rgba(150,0,255,${0.1+r*0.2})`;
+    c.beginPath();c.arc(w/2,h/2,Math.min(w,h)*0.2,0,Math.PI*2);c.stroke();
+  }
+  if(large){
+    // Corner overlay text
+    c.fillStyle='rgba(255,140,0,0.3)';
+    c.font='14px VT323';
+    c.fillText('SECTOR 0',10,h-10);
+  }
+}
+
+function drawEntity01(c,w,h,large){
+  const px=large?4:2; // pixel size for pixelated look
+  c.imageSmoothingEnabled=false;
+  const cx=Math.floor(w/2/px)*px;
+  const cy=Math.floor(h*0.48/px)*px;
+  const bob=Math.floor(Math.sin(state.tick/8)*px); // pixel-snapped bobbing
+
+  // Helper: draw a pixel block
+  function pix(dx,dy,col){
+    c.fillStyle=col;
+    c.fillRect(cx+dx*px, cy+dy*px+bob, px, px);
+  }
+
+  // ─── SUBJECT 01: Big-headed pixelated octopus with many eyes ───
+  // Head (big blob, ~16x12 pixels wide)
+  const headCol='#550077';
+  const headDark='#330055';
+  for(let dx=-8;dx<=8;dx++){
+    for(let dy=-7;dy<=4;dy++){
+      const dist=Math.sqrt((dx/8)**2+(dy/6)**2);
+      if(dist<1) pix(dx,dy, (dx+dy)%3===0?headDark:headCol);
+    }
+  }
+
+  // ─── 1000 eyes (well, ~30 pixels of eyes scattered on the head) ───
+  // Use a seeded pattern so they don't flicker
+  const eyePositions=[];
+  // Generate deterministic eye positions
+  let seed=42;
+  function rng(){seed=(seed*1664525+1013904223)&0xffffffff;return(seed>>>0)/0xffffffff;}
+  for(let i=0;i<32;i++){
+    const ex=Math.round((rng()*14-7));
+    const ey=Math.round((rng()*9-6));
+    const dist=Math.sqrt((ex/8)**2+(ey/6)**2);
+    if(dist<0.85) eyePositions.push({ex,ey});
+  }
+  eyePositions.forEach(({ex,ey},i)=>{
+    const blink=(state.tick+i*7)%30>2; // most eyes open, occasional blink
+    if(blink){
+      pix(ex,ey,'#ffffff');       // white
+      // pupil (1px)
+      c.fillStyle='#ff0000';
+      c.fillRect(cx+ex*px+px*0.25,cy+ey*px+bob+px*0.25,px*0.5,px*0.5);
+    } else {
+      pix(ex,ey,headCol); // eye closed = same as head
+    }
+  });
+
+  // ─── Tentacles (8 wiggly pixel arms) ───
+  const tentacleCols=['#440066','#550077','#660088','#330055'];
+  for(let t=0;t<8;t++){
+    const baseX=Math.round(-6+t*1.7);
+    const side=t<4?-1:1;
+    const offset=Math.floor(Math.sin(state.tick/6+t)*1.5);
+    // 4 segments per tentacle going down
+    for(let s=0;s<5;s++){
+      const wx=baseX+Math.round(Math.sin(state.tick/5+t*0.8+s)*1.2)*side;
+      pix(wx,5+s,tentacleCols[s%tentacleCols.length]);
+    }
+  }
+
+  // ─── Glow effect ───
+  if(large){
+    c.shadowColor='#cc00ff';
+    c.shadowBlur=15;
+    c.fillStyle='rgba(150,0,255,0.05)';
+    c.beginPath();c.arc(cx,cy+bob,large?50:20,0,Math.PI*2);c.fill();
+    c.shadowBlur=0;
+    // Label
+    c.fillStyle='#cc00ff';
+    c.font='16px VT323';
+    c.imageSmoothingEnabled=false;
+    c.fillText('SUBJECT 01',cx-35,cy+bob+60);
+  }
+}
+
+function drawMutant(c,w,h,large,m){
+  const xi=state.mutants.indexOf(m);
+  const x=w*0.25+xi*w*0.25+Math.sin(state.tick/8+xi)*8;
+  const y=h*0.52;
+  const size=large?20:8;
+  c.fillStyle='#ff4400';
+  c.shadowColor='#ff4400';c.shadowBlur=large?10:4;
+  // Body
+  c.fillRect(x-size/2,y-size,size,size*1.5);
+  // Head
+  c.beginPath();c.arc(x,y-size,size*0.7,0,Math.PI*2);c.fill();
+  c.shadowBlur=0;
+  if(large){
+    c.fillStyle='#ff4400';
+    c.font='14px VT323';
+    c.fillText(m.name,x-25,y+size+5);
+  }
+}
+
+// ─── UI UPDATES ───────────────────────────────────────────────────────────
+function updateTime(){
+  const mins=state.time;
+  const h=Math.floor(mins/60);
+  const m=mins%60;
+  const hour=(h%12)||12;
+  const ampm=h<12?'AM':'PM';
+  document.getElementById('time-display').textContent=
+    hour+':'+(m<10?'0'+m:m)+' '+ampm;
+}
+
+function updatePower(){
+  const p=Math.round(state.power);
+  document.getElementById('power-pct').textContent=p+'%';
+  const bar=document.getElementById('power-bar');
+  bar.style.width=p+'%';
+  bar.style.background=p>50?'#ff8c00':p>25?'#ff4400':'#ff0000';
+}
+
+function updateEntityStatus(){
+  const s=state.subject01;
+  const camNum=S01_PATH[s.pos];
+  let html='<div class="status-row"><span class="name">S-01:</span><span class="loc '+(camNum<=2?'danger':'')+'">CAM '+camNum+(s.stunTimer>0?' [BLOCKED]':'')+'</span></div>';
+  state.mutants.forEach(m=>{
+    html+=`<div class="status-row"><span class="name">${m.name}:</span><span class="loc ${m.cam===1?'danger':''}">CAM ${m.cam}</span></div>`;
+  });
+  document.getElementById('entity-status').innerHTML=html;
+}
+
+function addLog(msg){
+  const log=document.getElementById('log');
+  const d=document.createElement('div');
+  d.textContent=msg;
+  log.prepend(d);
+  while(log.children.length>20)log.removeChild(log.lastChild);
+}
+
+function triggerAlert(msg){
+  const b=document.getElementById('alert-banner');
+  b.textContent=msg;
+  b.style.display='block';
+  state.alertTimer=15;
+  playAlert();
+}
+
+// ─── CONTROLS ─────────────────────────────────────────────────────────────
+function switchCam(i){
+  state.currentCam=i;
+  document.querySelectorAll('.cam-thumb').forEach((t,idx)=>{
+    t.classList.toggle('active',idx===i);
+  });
+  document.getElementById('cam-label').textContent='CAM '+(i+1)+' — '+CAMS[i].name;
+}
+
+function toggleDoor(side){
+  if(state.power<=0)return;
+  state.doors[side]=!state.doors[side];
+  const btn=document.getElementById('door-'+side);
+  const isOpen=!state.doors[side];
+  btn.textContent='[ '+(side.toUpperCase())+' DOOR: '+(isOpen?'OPEN':'CLOSED')+' ]';
+  btn.classList.toggle('closed',!isOpen);
+  playDoor();
+  addLog((isOpen?'🔓':'🔒')+' '+(side)+' door '+(isOpen?'opened':'closed')+'.');
+}
+
+// ─── POWER FAILURE ────────────────────────────────────────────────────────
+function powerFailure(){
+  addLog('⚡ POWER FAILURE — ALL SYSTEMS DOWN');
+  state.doors.left=false;
+  state.doors.right=false;
+  document.getElementById('door-left').textContent='[ LEFT DOOR: OPEN ]';
+  document.getElementById('door-left').classList.remove('closed');
+  document.getElementById('door-right').textContent='[ RIGHT DOOR: OPEN ]';
+  document.getElementById('door-right').classList.remove('closed');
+  // Trigger game over after short delay if anything is at cam 1
+  setTimeout(()=>{
+    const atDoor=state.mutants.some(m=>m.cam===1);
+    const s01atDoor=S01_PATH[state.subject01.pos]===1;
+    if(atDoor||s01atDoor) triggerGameOver(atDoor?'mutant':'subject01');
+  },2000);
+}
+
+// ─── GAME OVER / WIN ──────────────────────────────────────────────────────
+function triggerGameOver(cause,name=''){
+  if(state.gameOver||state.won)return;
+  state.gameOver=true;
+  clearTimeout(animFrame);
+  playJumpscare();
+  // Jumpscare
+  const js=document.getElementById('jumpscare');
+  js.style.display='flex';
+  document.getElementById('js-face').textContent=cause==='subject01'?'👁️':'🧟';
+  document.getElementById('js-text').textContent=cause==='subject01'?'SUBJECT 01 HAS ESCAPED':'THE MUTANTS FOUND YOU';
+  setTimeout(()=>{
+    js.style.display='none';
+    const go=document.getElementById('gameover');
+    go.style.display='flex';
+    document.getElementById('gameover-reason').textContent=
+      cause==='subject01'?'Subject 01 has breached Sector 0. The surface is compromised.'
+      :'A mutant has reached your station. Night watch terminated.';
+  },2500);
+}
+
+function triggerWin(){
+  if(state.gameOver||state.won)return;
+  state.won=true;
+  clearTimeout(animFrame);
+  document.getElementById('winscreen').style.display='flex';
+}
+</script>
+</body>
+</html>
